@@ -10,37 +10,101 @@ import (
 )
 
 func TestCache(t *testing.T) {
-	data := []string{"foo", "bar"}
+	t.Run("normal", func(t *testing.T) {
+		data := []string{"foo", "bar"}
+		calls := 0
+		fn := func(ctx context.Context) ([]string, error) {
+			calls++
+			return data, nil
+		}
 
-	calls := 0
-	fn := func(ctx context.Context) ([]string, error) {
-		calls++
-		return data, nil
-	}
+		const ttl = 1 * time.Second
 
-	const ttl = 1 * time.Second
+		dir := t.TempDir()
+		file := filepath.Join(dir, "foo.json")
+		cache, err := NewCache(file, ttl, fn, 0755)
+		require.NoError(t, err)
 
-	dir := t.TempDir()
-	file := filepath.Join(dir, "foo.json")
-	cache, err := NewCache(file, ttl, fn, 0755)
-	require.NoError(t, err)
+		require.NoFileExists(t, file)
 
-	require.NoFileExists(t, file)
+		result, err := cache.Get(context.Background())
+		require.NoError(t, err)
+		require.FileExists(t, file)
+		require.Equal(t, 1, calls)
 
-	result, err := cache.Get(context.Background())
-	require.NoError(t, err)
-	require.FileExists(t, file)
-	require.Equal(t, 1, calls)
+		require.Equal(t, result, []string{"foo", "bar"})
+		data = []string{"bar", "foo"}
 
-	require.Equal(t, result, []string{"foo", "bar"})
-	data = []string{"bar", "foo"}
+		result, err = cache.Get(context.Background())
+		require.Equal(t, 1, calls)
+		require.Equal(t, result, []string{"foo", "bar"})
 
-	result, err = cache.Get(context.Background())
-	require.Equal(t, 1, calls)
-	require.Equal(t, result, []string{"foo", "bar"})
+		time.Sleep(2 * ttl)
+		result, err = cache.Get(context.Background())
+		require.Equal(t, 2, calls)
+		require.Equal(t, result, []string{"bar", "foo"})
+	})
 
-	time.Sleep(2 * ttl)
-	result, err = cache.Get(context.Background())
-	require.Equal(t, 2, calls)
-	require.Equal(t, result, []string{"bar", "foo"})
+	t.Run("override TTL", func(t *testing.T) {
+		data := []string{"foo", "bar"}
+		calls := 0
+		fn := func(ctx context.Context) ([]string, error) {
+			calls++
+			return data, nil
+		}
+
+		const ttl = 1 * time.Second
+
+		dir := t.TempDir()
+		file := filepath.Join(dir, "foo.json")
+		cache, err := NewCache(file, ttl, fn, 0755)
+		require.NoError(t, err)
+
+		require.NoFileExists(t, file)
+
+		result, err := cache.Get(context.Background())
+		require.NoError(t, err)
+		require.FileExists(t, file)
+		require.Equal(t, 1, calls)
+
+		require.Equal(t, result, []string{"foo", "bar"})
+		data = []string{"bar", "foo"}
+
+		result, err = cache.Get(context.Background(), WithTTL(1*time.Nanosecond))
+		require.Equal(t, 2, calls)
+		require.Equal(t, result, []string{"bar", "foo"})
+	})
+
+	t.Run("forceFetch", func(t *testing.T) {
+		data := []string{"foo", "bar"}
+		calls := 0
+		fn := func(ctx context.Context) ([]string, error) {
+			calls++
+			return data, nil
+		}
+
+		const ttl = 1 * time.Second
+
+		dir := t.TempDir()
+		file := filepath.Join(dir, "foo.json")
+		cache, err := NewCache(file, ttl, fn, 0755)
+		require.NoError(t, err)
+
+		require.NoFileExists(t, file)
+
+		result, err := cache.Get(context.Background())
+		require.NoError(t, err)
+		require.FileExists(t, file)
+		require.Equal(t, 1, calls)
+
+		data = []string{"bar", "foo"}
+
+		result, err = cache.Get(context.Background())
+		require.Equal(t, 1, calls)
+		require.Equal(t, result, []string{"foo", "bar"})
+
+		result, err = cache.Get(context.Background(), WithForceFetch(true))
+		require.Equal(t, 2, calls)
+		require.Equal(t, result, []string{"bar", "foo"})
+	})
 }

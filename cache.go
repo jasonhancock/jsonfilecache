@@ -39,13 +39,20 @@ func NewCache[T any](file string, ttl time.Duration, fn FetchFunc[T], perms fs.F
 	}, nil
 }
 
-func (c *Cache[T]) Get(ctx context.Context) (T, error) {
+func (c *Cache[T]) Get(ctx context.Context, opts ...GetOption) (T, error) {
+	o := getOptions{
+		ttl: c.ttl,
+	}
+	for _, opt := range opts {
+		opt(&o)
+	}
+
 	c.lock.Lock()
 	defer c.lock.Unlock()
 
 	var zero T
 
-	fetch := false
+	fetch := o.forceFetch
 
 	fi, err := os.Stat(c.file)
 	if err != nil {
@@ -56,7 +63,7 @@ func (c *Cache[T]) Get(ctx context.Context) (T, error) {
 		}
 	}
 
-	if !fetch && time.Since(fi.ModTime()) > c.ttl {
+	if !fetch && time.Since(fi.ModTime()) > o.ttl {
 		fetch = true
 	}
 
@@ -94,4 +101,26 @@ func (c *Cache[T]) Get(ctx context.Context) (T, error) {
 	}
 
 	return result, nil
+}
+
+type getOptions struct {
+	ttl        time.Duration
+	forceFetch bool
+}
+
+// GetOption is used to customize the Get operation.
+type GetOption func(*getOptions)
+
+// WithForceFetch will set whether or not to force a fetch.
+func WithForceFetch(forceFetch bool) GetOption {
+	return func(o *getOptions) {
+		o.forceFetch = forceFetch
+	}
+}
+
+// WithTTL changes the TTL used on this Get.
+func WithTTL(ttl time.Duration) GetOption {
+	return func(o *getOptions) {
+		o.ttl = ttl
+	}
 }
