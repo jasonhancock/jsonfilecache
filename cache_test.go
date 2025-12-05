@@ -27,20 +27,21 @@ func TestCache(t *testing.T) {
 
 		require.NoFileExists(t, file)
 
-		result, err := cache.Get(context.Background())
+		result, modTime, err := cache.Get(context.Background())
 		require.NoError(t, err)
 		require.FileExists(t, file)
 		require.Equal(t, 1, calls)
+		require.False(t, modTime.IsZero())
 
 		require.Equal(t, result, []string{"foo", "bar"})
 		data = []string{"bar", "foo"}
 
-		result, err = cache.Get(context.Background())
+		result, _, err = cache.Get(context.Background())
 		require.Equal(t, 1, calls)
 		require.Equal(t, result, []string{"foo", "bar"})
 
 		time.Sleep(2 * ttl)
-		result, err = cache.Get(context.Background())
+		result, _, err = cache.Get(context.Background())
 		require.Equal(t, 2, calls)
 		require.Equal(t, result, []string{"bar", "foo"})
 	})
@@ -62,7 +63,7 @@ func TestCache(t *testing.T) {
 
 		require.NoFileExists(t, file)
 
-		result, err := cache.Get(context.Background())
+		result, _, err := cache.Get(context.Background())
 		require.NoError(t, err)
 		require.FileExists(t, file)
 		require.Equal(t, 1, calls)
@@ -70,7 +71,7 @@ func TestCache(t *testing.T) {
 		require.Equal(t, result, []string{"foo", "bar"})
 		data = []string{"bar", "foo"}
 
-		result, err = cache.Get(context.Background(), WithTTL(1*time.Nanosecond))
+		result, _, err = cache.Get(context.Background(), WithTTL(1*time.Nanosecond))
 		require.Equal(t, 2, calls)
 		require.Equal(t, result, []string{"bar", "foo"})
 	})
@@ -92,18 +93,18 @@ func TestCache(t *testing.T) {
 
 		require.NoFileExists(t, file)
 
-		result, err := cache.Get(context.Background())
+		result, _, err := cache.Get(context.Background())
 		require.NoError(t, err)
 		require.FileExists(t, file)
 		require.Equal(t, 1, calls)
 
 		data = []string{"bar", "foo"}
 
-		result, err = cache.Get(context.Background())
+		result, _, err = cache.Get(context.Background())
 		require.Equal(t, 1, calls)
 		require.Equal(t, result, []string{"foo", "bar"})
 
-		result, err = cache.Get(context.Background(), WithForceFetch(true))
+		result, _, err = cache.Get(context.Background(), WithForceFetch(true))
 		require.Equal(t, 2, calls)
 		require.Equal(t, result, []string{"bar", "foo"})
 	})
